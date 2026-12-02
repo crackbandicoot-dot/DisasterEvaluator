@@ -1,0 +1,6 @@
+# Configuración de ruff para data_pipeline/.
+line-length = 120
+target-version = "py310"  # Kaggle usa 3.10/3.11; el código necesita 3.10 por `X | None`
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
