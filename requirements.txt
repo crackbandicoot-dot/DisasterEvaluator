@@ -4,3 +4,4 @@ numpy
 opencv-python-headless
 pytest
 ruff
+gradio>=4.0
