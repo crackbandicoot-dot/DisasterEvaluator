@@ -64,7 +64,7 @@ El decodificador comienza en el nivel de zoom más alejado, que sabe *qué* camb
 Es útil ver el modelo como una composición de funciones:
 
 $$
-\texttt{predict} = \operatorname{softmax} \circ D \circ \oplus \circ (E \times E) \circ \operatorname{split}
+\texttt{logits} = D \circ \oplus \circ (E \times E) \circ \operatorname{split}
 $$
 
 donde $\operatorname{split}$ separa las dos imágenes a lo largo del eje temporal (sin pesos):
@@ -78,8 +78,10 @@ con $X^{(t)}$ la imagen en el índice temporal $t$ de cada par en el lote, es de
 Aplicado al tensor de entrada:
 
 $$
-\texttt{predict}(X) = \operatorname{softmax}\Big( D\Big( \oplus\big( E(X^{(0)}),\, E(X^{(1)}) \big) \Big) \Big)
+\texttt{logits}(X) = D\Big( \oplus\big( E(X^{(0)}),\, E(X^{(1)}) \big) \Big)
 $$
+
+El `forward` del modelo devuelve estos logits sin normalizar. Si una etapa posterior necesita probabilidades, aplica `softmax` sobre el eje de clases; la Cross Entropy recibe los logits directamente.
 
 donde:
 
@@ -87,7 +89,7 @@ donde:
 - $E$ es el codificador (pesos $p_E$, los mismos para ambas imágenes),
 - $\oplus$ es la fusión por etapas: combina las dos imágenes codificadas en una única lista de mapas de características para el decodificador. Qué función usar es una decisión de diseño (pesos $p_\oplus$, posiblemente ninguno),
 - $D$ es el decodificador (pesos $p_D$),
-- $\operatorname{softmax}$ convierte puntuaciones en probabilidades (sin pesos).
+- $\operatorname{softmax}$ puede aplicarse después al eje de clases para convertir los logits en probabilidades; no forma parte del `forward` del modelo.
 
 ## Cada función en detalle
 

@@ -64,7 +64,7 @@ The decoder starts at the most zoomed-out level, which knows *what* changed but 
 It is useful to look at the model as a composition of functions:
 
 $$
-\texttt{predict} = \operatorname{softmax} \circ D \circ \oplus \circ (E \times E) \circ \operatorname{split}
+\texttt{logits} = D \circ \oplus \circ (E \times E) \circ \operatorname{split}
 $$
 
 where $\operatorname{split}$ separates the two images along the time axis (no weights):
@@ -78,8 +78,10 @@ with $X^{(t)}$ the image at time index $t$ of every pair in the batch, that is $
 Applied to the input tensor:
 
 $$
-\texttt{predict}(X) = \operatorname{softmax}\Big( D\Big( \oplus\big( E(X^{(0)}),\, E(X^{(1)}) \big) \Big) \Big)
+\texttt{logits}(X) = D\Big( \oplus\big( E(X^{(0)}),\, E(X^{(1)}) \big) \Big)
 $$
+
+The model's `forward` returns these unnormalized logits. If a later step needs probabilities, apply `softmax` over the class axis; Cross Entropy consumes the logits directly.
 
 where:
 
@@ -87,7 +89,7 @@ where:
 - $E$ is the encoder (weights $p_E$, the same for both images),
 - $\oplus$ is the stage-wise fusion: it combines the two encoded images into a single list of feature maps for the decoder. Which function to use is a design decision (weights $p_\oplus$, possibly none),
 - $D$ is the decoder (weights $p_D$),
-- $\operatorname{softmax}$ turns scores into probabilities (no weights).
+- $\operatorname{softmax}$ can be applied afterward over the class axis to turn logits into probabilities; it is not part of the model's `forward`.
 
 ## Each function in detail
 
