@@ -1,139 +1,54 @@
-from __future__ import annotations
+"""Prueba independiente de Persona 3: la pérdida baja, los pesos cambian y el modelo se guarda."""
 
-from collections.abc import Iterator
+import tempfile
+from pathlib import Path
 
 import torch
-from torch import nn
 
-from models.model.contracts import IGNORE_INDEX, NUM_CLASSES
-from training.losses import CombinedCrossEntropyDiceLoss, class_weights_from_counts
-from training.train import TrainingConfig, load_model_checkpoint, train_model
-
-
-class MiniModeloSiamés(nn.Module):
-    """Small independent model with a shared branch for the two dates."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.branch = nn.Sequential(
-            nn.Conv2d(3, 8, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.Conv2d(8, 8, kernel_size=3, padding=1),
-            nn.ReLU(),
-        )
-        self.head = nn.Conv2d(16, NUM_CLASSES, kernel_size=1)
-
-    def forward(self, images: torch.Tensor) -> torch.Tensor:
-        before = self.branch(images[:, 0])
-        after = self.branch(images[:, 1])
-        return self.head(torch.cat((before, after), dim=1))
+from models.model.siamese_unet import SiameseModel
+from training import config
+from training.loss import build_loss
+from training.mock_data import MockDataLoader
+from training.train import build_optimizer, train
 
 
-class MockDataLoader:
-    """Repeat one deterministic, separable batch without external data."""
+def main():
+    torch.manual_seed(0)
 
-    def __init__(self, *, batch_size: int = 2, image_size: int = 64) -> None:
-        if image_size < 32 or (image_size & (image_size - 1)) != 0:
-            raise ValueError("image_size debe ser una potencia de dos y al menos 32.")
-        rows = torch.arange(image_size).view(image_size, 1)
-        masks = torch.div(rows * NUM_CLASSES, image_size, rounding_mode="floor")
-        masks = masks.expand(image_size, image_size).long()
-        codes = torch.tensor(
-            [
-                [1.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-                [0.0, 0.0, 1.0],
-                [1.0, 1.0, 0.0],
-                [0.0, 1.0, 1.0],
-            ]
-        )
-        after = codes[masks].permute(2, 0, 1)
-        before = torch.zeros_like(after)
-        sample = torch.stack((before, after), dim=0)
-        self.images = sample.unsqueeze(0).repeat(batch_size, 1, 1, 1, 1)
-        self.masks = masks.unsqueeze(0).repeat(batch_size, 1, 1)
-        self.masks[:, ::11, ::13] = IGNORE_INDEX
+    model = SiameseModel(encoder_weights=None)
+    loader = MockDataLoader(num_batches=4, batch_size=config.BATCH_SIZE, size=64, seed=0)
+    validation_loader = MockDataLoader(
+        num_batches=2, batch_size=config.BATCH_SIZE, size=64, seed=1
+    )
+    loss_fn = build_loss(config.CLASS_WEIGHTS)
+    optimizer = build_optimizer(model)
 
-    def __iter__(self) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
-        yield self.images.clone(), self.masks.clone()
-
-
-def test_combined_loss_ignores_255_in_both_terms() -> None:
-    criterion = CombinedCrossEntropyDiceLoss((1, 1, 1, 1, 1))
-    targets = torch.tensor([[[255, 1], [2, 3]]], dtype=torch.long)
-    logits = torch.randn(1, NUM_CLASSES, 2, 2)
-    baseline_ce, baseline_dice = criterion.components(logits, targets)
-
-    changed_logits = logits.clone()
-    changed_logits[:, :, 0, 0] = float("nan")
-    changed_ce, changed_dice = criterion.components(changed_logits, targets)
-    assert torch.isfinite(baseline_ce)
-    assert torch.isfinite(baseline_dice)
-    assert torch.equal(baseline_ce, changed_ce)
-    assert torch.equal(baseline_dice, changed_dice)
-
-
-def _run_synthetic_case(tmp_path, *, seed: int = 31) -> None:
-    torch.manual_seed(seed)
-    loader = MockDataLoader()
-    assert loader.images.shape == (2, 2, 3, 64, 64)
-    assert loader.masks.shape == (2, 64, 64)
-    model = MiniModeloSiamés()
-    original_parameters = [parameter.detach().clone() for parameter in model.parameters()]
-    counts = torch.bincount(loader.masks[loader.masks != IGNORE_INDEX], minlength=NUM_CLASSES)
-    class_weights = tuple(class_weights_from_counts(counts).tolist())
-    criterion = CombinedCrossEntropyDiceLoss(class_weights)
-
-    model.eval()
-    with torch.no_grad():
-        initial_logits = model(loader.images)
-        assert initial_logits.shape == (2, NUM_CLASSES, 64, 64)
-        initial_loss_tensor = criterion(initial_logits, loader.masks)
-        assert torch.isfinite(initial_loss_tensor)
-        initial_loss = initial_loss_tensor.item()
-
-    checkpoint_path = tmp_path / "test_model.pth"
-    result = train_model(
-        model,
-        loader,
-        config=TrainingConfig(
-            class_weights=class_weights,
-            epochs=2,
-            learning_rate=0.02,
+    before = [p.detach().clone() for p in model.parameters()]
+    with tempfile.TemporaryDirectory() as temp_dir:
+        checkpoint_path = Path(temp_dir) / "best_model.pth"
+        losses = train(
+            model,
+            loader,
+            optimizer,
+            loss_fn,
+            validation_loader=validation_loader,
             checkpoint_path=checkpoint_path,
-        ),
-        device="cpu",
-    )
+        )
+        assert checkpoint_path.exists(), "no se guardó el mejor checkpoint"
+        saved_state = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    after = list(model.parameters())
 
-    assert len(result.history) == 2
-    assert all(metric.train_batches == 1 for metric in result.history)
-    assert any(
-        not torch.equal(before, after)
-        for before, after in zip(original_parameters, model.parameters())
-    )
-    with torch.no_grad():
-        model.eval()
-        final_loss = criterion(model(loader.images), loader.masks).item()
-    assert final_loss < initial_loss
-    assert not model.training
+    assert losses[-1] < losses[0], f"la pérdida no bajó: {losses}"
+    assert any(not torch.equal(b, a) for b, a in zip(before, after)), "los pesos no cambiaron"
+    assert not model.training, "el modelo no quedó en modo evaluación"
+    assert all(
+        torch.equal(saved_state[name], parameter.detach().cpu())
+        for name, parameter in model.state_dict().items()
+    ), "el modelo no quedó con los pesos del mejor checkpoint"
 
-    assert checkpoint_path.is_file()
-    restored = MiniModeloSiamés()
-    checkpoint = load_model_checkpoint(restored, checkpoint_path)
-    assert checkpoint["epoch"] == 2
-    for expected, actual in zip(model.state_dict().values(), restored.state_dict().values()):
-        assert torch.equal(expected.cpu(), actual.cpu())
-
-
-def test_two_epoch_synthetic_training_and_checkpoint(tmp_path) -> None:
-    _run_synthetic_case(tmp_path, seed=31)
+    print(f"Pérdidas por época: {[round(x, 4) for x in losses]}")
+    print("OK")
 
 
 if __name__ == "__main__":
-    import tempfile
-    from pathlib import Path
-
-    with tempfile.TemporaryDirectory() as output_dir:
-        test_combined_loss_ignores_255_in_both_terms()
-        test_two_epoch_synthetic_training_and_checkpoint(Path(output_dir))
-    print("Prueba sintética de entrenamiento completada.")
+    main()

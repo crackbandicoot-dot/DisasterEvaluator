@@ -230,6 +230,8 @@ The target masks must contain integer class IDs and must not be converted to one
 
 Softmax should not be applied before `CrossEntropyLoss`, because the loss function performs the required normalization internally.
 
+The training loop evaluates a separate validation loader after each epoch without updating model parameters. It saves the model state whenever validation loss improves, then restores the best state and leaves the model in evaluation mode. If no validation loader is supplied, it saves the final epoch instead. The default checkpoint path is `checkpoints/best_model.pth`; callers can override it.
+
 ## 6. Image Preprocessing
 
 When using ImageNet-pretrained encoder weights, the input images should use the corresponding normalization parameters.
