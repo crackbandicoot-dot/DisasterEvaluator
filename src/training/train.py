@@ -12,6 +12,11 @@ def build_optimizer(model):
     return torch.optim.SGD(model.parameters(), lr=config.LEARNING_RATE, momentum=config.MOMENTUM)
 
 
+def _unwrap(model):
+    """Devuelve el modelo real si está envuelto en DataParallel (evita el prefijo `module.`)."""
+    return model.module if isinstance(model, torch.nn.DataParallel) else model
+
+
 def run_epoch(model, loader, optimizer, loss_fn, device):
     """Recorre todos los lotes una vez. Devuelve la pérdida media de la época."""
     model.train()
@@ -60,7 +65,7 @@ def _save_model_state(model, checkpoint_path):
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     state = {
         key: value.detach().cpu()
-        for key, value in model.state_dict().items()
+        for key, value in _unwrap(model).state_dict().items()
     }
     torch.save(state, checkpoint_path)
 
@@ -100,7 +105,7 @@ def train(
     if validation_loader is None:
         _save_model_state(model, checkpoint_path)
     else:
-        model.load_state_dict(
+        _unwrap(model).load_state_dict(
             torch.load(checkpoint_path, map_location=config.DEVICE, weights_only=True)
         )
     model.eval()

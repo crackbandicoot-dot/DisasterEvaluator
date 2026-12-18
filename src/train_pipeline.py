@@ -1,5 +1,6 @@
 import logging
 
+import torch
 from torch.utils.data import DataLoader
 from colored_formater import ColoredFormatter
 from data_pipeline.dataset import PairDataset, discover_pairs
@@ -41,8 +42,16 @@ training, val = split_folds(samples, k=5, fold=0)
 
 train_loader = DataLoader(PairDataset(training, n=512, mode="train"), batch_size=BATCH_SIZE, shuffle=True, num_workers=4)
 val_loader = DataLoader(PairDataset(val, n=None, mode="val"), batch_size=2, num_workers=2)  # full 1024 image, batch 2 to save memory
+logger.info(f"Loading model")
 
 model = SiameseModel()
+
+# Use every available GPU: DataParallel splits each batch across them
+if torch.cuda.device_count() > 1:
+    logger.info(f"Using {torch.cuda.device_count()} GPUs")
+    model = torch.nn.DataParallel(model)
+
+logger.info(f"Model loaded, starting training")
 
 optimizer = build_optimizer(model)
 loss_fn = build_loss(CLASS_WEIGHTS)
@@ -55,3 +64,5 @@ train(
     validation_loader=val_loader,
     checkpoint_path=checkpoint_path,
 )
+
+logger.info(f"Training finished, best model saved to {checkpoint_path}")
