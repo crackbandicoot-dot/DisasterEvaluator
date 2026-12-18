@@ -23,17 +23,7 @@ KAGGLE_INPUT = Path("/kaggle/input/xview2-challenge-dataset-train-and-test")
 
 ON_KAGGLE = KAGGLE_INPUT.exists()
 
-
-def find_root() -> Path:
-    """Find the folder that contains train/images, wherever the dataset nests it."""
-    base = KAGGLE_INPUT
-    for train_dir in base.rglob("train"):
-        if (train_dir / "images").is_dir():
-            return train_dir.parent
-    raise FileNotFoundError(f"No 'train/images' folder found under {base}")
-
-
-root = find_root()
+root = KAGGLE_INPUT
 images_path = root / "train" / "images"
 labels_path = root / "train" / "labels"
 
