@@ -5,7 +5,8 @@ from pathlib import Path
 import torch
 
 from . import config
-
+from logging import getLogger
+logger = getLogger(__name__)
 
 def build_optimizer(model):
     return torch.optim.SGD(model.parameters(), lr=config.LEARNING_RATE, momentum=config.MOMENTUM)
@@ -79,7 +80,7 @@ def train(
     train_losses = []
     best_validation_loss = float("inf")
 
-    for _ in range(config.EPOCHS):
+    for epoch in range(config.EPOCHS):
         train_losses.append(
             run_epoch(model, loader, optimizer, loss_fn, config.DEVICE)
         )
@@ -89,6 +90,9 @@ def train(
         validation_loss = evaluate_epoch(
             model, validation_loader, loss_fn, config.DEVICE
         )
+        
+        logger.info(f"Epoch {epoch}: validation loss is {validation_loss}")
+        
         if validation_loss < best_validation_loss:
             best_validation_loss = validation_loss
             _save_model_state(model, checkpoint_path)
