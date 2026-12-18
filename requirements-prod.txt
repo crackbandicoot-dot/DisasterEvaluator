@@ -1,0 +1,7 @@
+# Production (GPU): on Linux, the default PyPI torch wheels include CUDA.
+torch>=2.1
+torchvision>=0.16
+torchgeo
+segmentation-models-pytorch>=0.3.3,<0.6.0
+numpy
+opencv-python-headless

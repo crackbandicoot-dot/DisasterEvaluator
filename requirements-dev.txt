@@ -1,0 +1,5 @@
+# Local development (CPU only).
+--extra-index-url https://download.pytorch.org/whl/cpu
+-r requirements-prod.txt
+pytest>=7.0
+ruff
