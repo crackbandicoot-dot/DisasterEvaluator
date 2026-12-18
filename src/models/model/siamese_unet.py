@@ -63,19 +63,19 @@ class SiameseModel(FCSiamConc):
         self.encoder_name = encoder_name
         self.decoder_channels = decoder_channels
 
-    def forward(self, images: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Return five class logits for every input pixel.
 
         Args:
-            images: Float tensor [B, 2, 3, N, N].
+            x: Float tensor [B, 2, 3, N, N].
         Returns:
             Float tensor [B, 5, N, N].
         """
-        image_size = validate_images(images)
-        batch_size = images.shape[0]
+        image_size = validate_images(x)
+        batch_size = x.shape[0]
 
         # FCSiamConc expects [B, time, channels, height, width] directly.
-        logits = super().forward(images)
+        logits = super().forward(x)
 
         expected_shape = (batch_size, NUM_CLASSES, image_size, image_size)
         if tuple(logits.shape) != expected_shape:
