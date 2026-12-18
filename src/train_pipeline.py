@@ -19,7 +19,7 @@ logging.root.setLevel(logging.INFO)
 logging.root.handlers = [handler]
 
 logger = logging.getLogger(__name__)
-KAGGLE_INPUT = Path("kaggle/input/datasets/tunguz/xview2-challenge-dataset-train-and-test")
+KAGGLE_INPUT = Path("/kaggle/input/datasets/tunguz/xview2-challenge-dataset-train-and-test")
 
 ON_KAGGLE = KAGGLE_INPUT.exists()
 
