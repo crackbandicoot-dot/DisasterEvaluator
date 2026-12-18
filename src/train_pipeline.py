@@ -24,8 +24,8 @@ KAGGLE_INPUT = Path("/kaggle/input/xview2-challenge-dataset-train-and-test")
 ON_KAGGLE = KAGGLE_INPUT.exists()
 
 root = KAGGLE_INPUT
-images_path = root / "train" / "images"
-labels_path = root / "train" / "labels"
+images_path = root / "train" / "train" / "images"
+labels_path = root / "train" / "train" / "labels"
 
 # train() expects a checkpoint FILE path, not a folder
 output_dir = Path("/kaggle/working/output") if ON_KAGGLE else Path("output")
