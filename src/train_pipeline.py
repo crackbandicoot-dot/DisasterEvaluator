@@ -20,22 +20,23 @@ logging.root.setLevel(logging.INFO)
 logging.root.handlers = [handler]
 
 logger = logging.getLogger(__name__)
-KAGGLE_INPUT = Path("/kaggle/input/datasets/tunguz/xview2-challenge-dataset-train-and-test")
+tiers=["tier1", "tier3"]
 
-ON_KAGGLE = KAGGLE_INPUT.exists()
 
-root = KAGGLE_INPUT
-images_path = root / "train" / "train" / "images"
-labels_path = root / "train" / "train" / "labels"
+DATASET_PATH = Path("/kaggle/input/datasets/qianlanzz/xbd-dataset/xbd")
+ON_KAGGLE = DATASET_PATH.exists()
 
-# train() expects a checkpoint FILE path, not a folder
+samples= []
+for tier in tiers:
+    images_path = DATASET_PATH/ tier /  "images"
+    labels_path = DATASET_PATH / tier / "labels"
+
+    samples = samples + discover_pairs(images_path, labels_path)
+
+logger.info(f"Scenes loaded: {len(samples)}")
+
 output_dir = Path("/kaggle/working/assets") if ON_KAGGLE else Path("assets")
 checkpoint_path = output_dir / "best_model.pth"
-
-
-samples = discover_pairs(images_path, labels_path)
-
-logger.info(f"Scenes loaded: {len(samples)} (the full train set has 2799)")
 
 
 training, val = split_folds(samples, k=5, fold=0)
