@@ -5,3 +5,4 @@ torchgeo
 segmentation-models-pytorch>=0.3.3,<0.6.0
 numpy
 opencv-python-headless
+gradio>=4.0
