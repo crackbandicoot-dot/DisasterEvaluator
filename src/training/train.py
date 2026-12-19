@@ -96,7 +96,7 @@ def train(
             model, validation_loader, loss_fn, config.DEVICE
         )
         
-        logger.info(f"Epoch {epoch}: validation loss is {validation_loss}")
+        logger.info(f"Epoch {epoch}, train loss is {train_losses[epoch]}, validation loss is {validation_loss}")
         
         if validation_loss < best_validation_loss:
             best_validation_loss = validation_loss
