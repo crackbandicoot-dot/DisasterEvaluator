@@ -29,7 +29,7 @@ images_path = root / "train" / "train" / "images"
 labels_path = root / "train" / "train" / "labels"
 
 # train() expects a checkpoint FILE path, not a folder
-output_dir = Path("/kaggle/working/output") if ON_KAGGLE else Path("output")
+output_dir = Path("/kaggle/working/assets") if ON_KAGGLE else Path("assets")
 checkpoint_path = output_dir / "best_model.pth"
 
 
