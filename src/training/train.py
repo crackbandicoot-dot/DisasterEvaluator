@@ -4,12 +4,18 @@ from pathlib import Path
 
 import torch
 
-from . import config
+from .config import TrainingConfig
 from logging import getLogger
 logger = getLogger(__name__)
 
-def build_optimizer(model):
-    return torch.optim.SGD(model.parameters(), lr=config.LEARNING_RATE, momentum=config.MOMENTUM)
+
+def build_optimizer(model, config: TrainingConfig):
+    return torch.optim.SGD(
+        model.parameters(),
+        lr=config.learning_rate,
+        momentum=config.momentum,
+        
+    )
 
 
 def _unwrap(model):
@@ -75,29 +81,33 @@ def train(
     loader,
     optimizer,
     loss_fn,
+    config: TrainingConfig,
     validation_loader=None,
     checkpoint_path=None,
 ):
     """Entrena y conserva el checkpoint con menor pérdida de validación."""
-    model.to(config.DEVICE)
-    loss_fn.to(config.DEVICE)
-    checkpoint_path = checkpoint_path or config.CHECKPOINT_PATH
+    model.to(config.device)
+    loss_fn.to(config.device)
+    checkpoint_path = checkpoint_path or config.checkpoint_path
     train_losses = []
     best_validation_loss = float("inf")
 
-    for epoch in range(config.EPOCHS):
+    for epoch in range(config.epochs):
         train_losses.append(
-            run_epoch(model, loader, optimizer, loss_fn, config.DEVICE)
+            run_epoch(model, loader, optimizer, loss_fn, config.device)
         )
         if validation_loader is None:
             continue
 
         validation_loss = evaluate_epoch(
-            model, validation_loader, loss_fn, config.DEVICE
+            model, validation_loader, loss_fn, config.device
         )
-        
-        logger.info(f"Epoch {epoch}, train loss is {train_losses[epoch]}, validation loss is {validation_loss}")
-        
+
+        logger.info(
+            f"Epoch {epoch}, train loss is {train_losses[epoch]}, "
+            f"validation loss is {validation_loss}"
+        )
+
         if validation_loss < best_validation_loss:
             best_validation_loss = validation_loss
             _save_model_state(model, checkpoint_path)
@@ -106,7 +116,9 @@ def train(
         _save_model_state(model, checkpoint_path)
     else:
         _unwrap(model).load_state_dict(
-            torch.load(checkpoint_path, map_location=config.DEVICE, weights_only=True)
+            torch.load(
+                checkpoint_path, map_location=config.device, weights_only=True
+            )
         )
     model.eval()
     return train_losses

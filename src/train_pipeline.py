@@ -1,3 +1,4 @@
+import argparse
 import logging
 
 import torch
@@ -11,7 +12,50 @@ from models.model.siamese_unet import SiameseModel
 
 from training.train import build_optimizer, train
 from training.loss import build_loss
-from training.config import BATCH_SIZE, CLASS_WEIGHTS
+from training.config import TrainingConfig
+
+
+def parse_cli_config() -> TrainingConfig:
+    """Build a TrainingConfig from CLI args, using TrainingConfig's defaults."""
+    defaults = TrainingConfig()
+
+    parser = argparse.ArgumentParser(
+        description="DisasterEvaluator training pipeline",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument("--num-classes", type=int, default=defaults.num_classes)
+    parser.add_argument("--learning-rate", type=float, default=defaults.learning_rate)
+    parser.add_argument("--momentum", type=float, default=defaults.momentum)
+    parser.add_argument("--epochs", type=int, default=defaults.epochs)
+    parser.add_argument("--batch-size", type=int, default=defaults.batch_size)
+    parser.add_argument(
+        "--class-weights",
+        type=float,
+        nargs="+",
+        default=defaults.class_weights,
+        help="One weight per class, must match --num-classes length.",
+    )
+    parser.add_argument("--device", type=str, default=defaults.device)
+    parser.add_argument("--checkpoint-path", type=str, default=defaults.checkpoint_path)
+    args = parser.parse_args()
+
+    if len(args.class_weights) != args.num_classes:
+        parser.error(
+            f"--class-weights has {len(args.class_weights)} entries but "
+            f"--num-classes is {args.num_classes}; they must match."
+        )
+
+    return TrainingConfig(
+        num_classes=args.num_classes,
+        learning_rate=args.learning_rate,
+        momentum=args.momentum,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        class_weights=args.class_weights,
+        device=args.device,
+        checkpoint_path=args.checkpoint_path,
+    )
+
 
 # Config logger
 handler = logging.StreamHandler()
@@ -35,13 +79,14 @@ for tier in tiers:
 
 logger.info(f"Scenes loaded: {len(samples)}")
 
-output_dir = Path("/kaggle/working/assets") if ON_KAGGLE else Path("assets")
+output_dir = Path("/kaggle/working/DisasterEvaluator/assets") if ON_KAGGLE else Path("assets")
 checkpoint_path = output_dir / "best_model.pth"
 
+training_config = parse_cli_config()
 
 training, val = split_folds(samples, k=5, fold=0)
 
-train_loader = DataLoader(PairDataset(training, n=512, mode="train"), batch_size=BATCH_SIZE, shuffle=True, num_workers=4)
+train_loader = DataLoader(PairDataset(training, n=512, mode="train"), batch_size=training_config.batch_size, shuffle=True, num_workers=4)
 val_loader = DataLoader(PairDataset(val, n=None, mode="val"), batch_size=2, num_workers=2)  # full 1024 image, batch 2 to save memory
 logger.info(f"Loading model")
 
@@ -54,8 +99,9 @@ if torch.cuda.device_count() > 1:
 
 logger.info(f"Model loaded, starting training")
 
-optimizer = build_optimizer(model)
-loss_fn = build_loss(CLASS_WEIGHTS)
+
+optimizer = build_optimizer(model,training_config)
+loss_fn = build_loss(training_config.class_weights)
 
 train(
     model,
@@ -64,6 +110,7 @@ train(
     loss_fn,
     validation_loader=val_loader,
     checkpoint_path=checkpoint_path,
+    config=training_config
 )
 
 logger.info(f"Training finished, best model saved to {checkpoint_path}")

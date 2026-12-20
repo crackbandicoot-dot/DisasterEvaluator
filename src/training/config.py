@@ -1,11 +1,20 @@
 """Hiperparámetros del entrenamiento. Único lugar donde se cambian valores."""
 
+from dataclasses import dataclass, field
+from typing import List
 
-NUM_CLASSES=5
-LEARNING_RATE = 0.01
-MOMENTUM = 0.9
-EPOCHS = 2
-BATCH_SIZE = 16
-CLASS_WEIGHTS = [1.0,1.0,3.0,3.0,3.0]
-DEVICE = "cuda"
-CHECKPOINT_PATH = "checkpoints/best_model.pth"
+
+@dataclass
+class TrainingConfig:
+    """Configuración de entrenamiento. Todos los campos tienen valores por defecto."""
+
+    num_classes: int = 5
+    learning_rate: float = 0.01
+    momentum: float = 0.9
+    epochs: int = 2
+    batch_size: int = 16
+    class_weights: List[float] = field(
+        default_factory=lambda: [1.0, 1.0, 3.0, 3.0, 3.0]
+    )
+    device: str = "cuda"
+    checkpoint_path: str = "checkpoints/best_model.pth"
