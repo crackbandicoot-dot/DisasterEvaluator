@@ -38,7 +38,7 @@ def parse_cli_config() -> TrainingConfig:
     parser.add_argument("--device", type=str, default=defaults.device)
     parser.add_argument("--checkpoint-path", type=str, default=defaults.checkpoint_path)
     args = parser.parse_args()
-
+     
     if len(args.class_weights) != args.num_classes:
         parser.error(
             f"--class-weights has {len(args.class_weights)} entries but "
@@ -56,6 +56,7 @@ def parse_cli_config() -> TrainingConfig:
         checkpoint_path=args.checkpoint_path,
     )
 
+training_config = parse_cli_config()
 
 # Config logger
 handler = logging.StreamHandler()
@@ -82,7 +83,7 @@ logger.info(f"Scenes loaded: {len(samples)}")
 output_dir = Path("/kaggle/working/DisasterEvaluator/assets") if ON_KAGGLE else Path("assets")
 checkpoint_path = output_dir / "best_model.pth"
 
-training_config = parse_cli_config()
+
 
 training, val = split_folds(samples, k=5, fold=0)
 
