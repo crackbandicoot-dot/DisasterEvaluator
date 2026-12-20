@@ -92,6 +92,14 @@ def train(
     train_losses = []
     best_validation_loss = float("inf")
 
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer,
+        mode="min",
+        factor=config.lr_decay_factor,
+        patience=config.lr_patience,
+        min_lr=config.lr_min,
+    )
+
     for epoch in range(config.epochs):
         train_losses.append(
             run_epoch(model, loader, optimizer, loss_fn, config.device)
@@ -102,10 +110,12 @@ def train(
         validation_loss = evaluate_epoch(
             model, validation_loader, loss_fn, config.device
         )
+        scheduler.step(validation_loss)
 
         logger.info(
             f"Epoch {epoch}, train loss is {train_losses[epoch]}, "
-            f"validation loss is {validation_loss}"
+            f"validation loss is {validation_loss}, "
+            f"lr is {optimizer.param_groups[0]['lr']}"
         )
 
         if validation_loss < best_validation_loss:
