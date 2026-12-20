@@ -110,8 +110,7 @@ def train(
         validation_loss = evaluate_epoch(
             model, validation_loader, loss_fn, config.device
         )
-        scheduler.step(validation_loss)
-
+      
         logger.info(
             f"Epoch {epoch}, train loss is {train_losses[epoch]}, "
             f"validation loss is {validation_loss}, "
