@@ -92,18 +92,18 @@ def train(
     train_losses = []
     best_validation_loss = float("inf")
 
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer,
-        mode="min",
-        factor=config.lr_decay_factor,
-        patience=config.lr_patience,
-        min_lr=config.lr_min,
+        T_max=config.epochs,
+        eta_min=config.lr_min,
     )
 
     for epoch in range(config.epochs):
         train_losses.append(
             run_epoch(model, loader, optimizer, loss_fn, config.device)
         )
+        scheduler.step()
+
         if validation_loader is None:
             continue
 

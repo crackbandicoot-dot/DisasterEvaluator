@@ -18,6 +18,4 @@ class TrainingConfig:
     )
     device: str = "cuda"
     checkpoint_path: str = "checkpoints/best_model.pth"
-    lr_decay_factor: float = 0.5
-    lr_patience: int = 3
     lr_min: float = 1e-5
