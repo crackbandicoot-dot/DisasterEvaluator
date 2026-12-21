@@ -1,7 +1,7 @@
 """Hiperparámetros del entrenamiento. Único lugar donde se cambian valores."""
 
 from dataclasses import dataclass, field
-from typing import List
+from typing import List, Optional
 
 
 @dataclass
@@ -19,3 +19,4 @@ class TrainingConfig:
     device: str = "cuda"
     checkpoint_path: str = "/kaggle/working/DisasterEvaluator/assets/best_model.pth"
     lr_min: float = 1e-5
+    resume_from: Optional[str] = None  # ruta a un last_checkpoint.pth

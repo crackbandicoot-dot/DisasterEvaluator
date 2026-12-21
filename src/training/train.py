@@ -1,11 +1,13 @@
 """Optimizador, una época y bucle de épocas."""
 
+import shutil
+from logging import getLogger
 from pathlib import Path
 
 import torch
 
 from .config import TrainingConfig
-from logging import getLogger
+
 logger = getLogger(__name__)
 
 
@@ -14,7 +16,6 @@ def build_optimizer(model, config: TrainingConfig):
         model.parameters(),
         lr=config.learning_rate,
         momentum=config.momentum,
-        
     )
 
 
@@ -76,6 +77,33 @@ def _save_model_state(model, checkpoint_path):
     torch.save(state, checkpoint_path)
 
 
+def _save_resume_state(path, model, optimizer, scheduler, epoch, best_loss, train_losses):
+    """Guarda todo lo necesario para reanudar el entrenamiento."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(".tmp")
+    torch.save(
+        {
+            "model": _unwrap(model).state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(),
+            "epoch": epoch,
+            "best_validation_loss": best_loss,
+            "train_losses": train_losses,
+        },
+        tmp_path,
+    )
+    tmp_path.replace(path)  # evita un archivo a medias si se corta la sesión
+
+
+def _load_resume_state(path, model, optimizer, scheduler):
+    """Restaura el estado. Devuelve (época inicial, mejor pérdida, historial)."""
+    state = torch.load(path, map_location="cpu", weights_only=True)
+    _unwrap(model).load_state_dict(state["model"])
+    optimizer.load_state_dict(state["optimizer"])
+    scheduler.load_state_dict(state["scheduler"])
+    return state["epoch"] + 1, state["best_validation_loss"], state["train_losses"]
+
+
 def train(
     model,
     loader,
@@ -88,9 +116,11 @@ def train(
     """Entrena y conserva el checkpoint con menor pérdida de validación."""
     model.to(config.device)
     loss_fn.to(config.device)
-    checkpoint_path = checkpoint_path or config.checkpoint_path
+    checkpoint_path = Path(checkpoint_path or config.checkpoint_path)
+    last_path = checkpoint_path.with_name("last_checkpoint.pth")
     train_losses = []
     best_validation_loss = float("inf")
+    start_epoch = 0
 
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer,
@@ -98,36 +128,52 @@ def train(
         eta_min=config.lr_min,
     )
 
-    for epoch in range(config.epochs):
+    if config.resume_from:
+        start_epoch, best_validation_loss, train_losses = _load_resume_state(
+            config.resume_from, model, optimizer, scheduler
+        )
+        # Trae el mejor modelo anterior, que está junto al checkpoint
+        previous_best = Path(config.resume_from).with_name(checkpoint_path.name)
+        if previous_best.exists() and not checkpoint_path.exists():
+            checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(previous_best, checkpoint_path)
+        logger.info(f"Resuming at epoch {start_epoch}")
+
+    for epoch in range(start_epoch, config.epochs):
         train_losses.append(
             run_epoch(model, loader, optimizer, loss_fn, config.device)
         )
         scheduler.step()
 
-        if validation_loader is None:
-            continue
+        if validation_loader is not None:
+            validation_loss = evaluate_epoch(
+                model, validation_loader, loss_fn, config.device
+            )
 
-        validation_loss = evaluate_epoch(
-            model, validation_loader, loss_fn, config.device
-        )
-      
-        logger.info(
-            f"Epoch {epoch}, train loss is {train_losses[epoch]}, "
-            f"validation loss is {validation_loss}, "
-            f"lr is {optimizer.param_groups[0]['lr']}"
-        )
+            logger.info(
+                f"Epoch {epoch}, train loss is {train_losses[epoch]}, "
+                f"validation loss is {validation_loss}, "
+                f"lr is {optimizer.param_groups[0]['lr']}"
+            )
 
-        if validation_loss < best_validation_loss:
-            best_validation_loss = validation_loss
-            _save_model_state(model, checkpoint_path)
+            if validation_loss < best_validation_loss:
+                best_validation_loss = validation_loss
+                _save_model_state(model, checkpoint_path)
+
+        _save_resume_state(
+            last_path, model, optimizer, scheduler,
+            epoch, best_validation_loss, train_losses,
+        )
 
     if validation_loader is None:
         _save_model_state(model, checkpoint_path)
-    else:
+    elif checkpoint_path.exists():
         _unwrap(model).load_state_dict(
             torch.load(
                 checkpoint_path, map_location=config.device, weights_only=True
             )
         )
+    else:
+        logger.warning("No best model file found, keeping the last weights")
     model.eval()
     return train_losses

@@ -90,6 +90,12 @@ def main() -> None:
     )
     parser.add_argument("--device", type=str, default=defaults.device)
     parser.add_argument("--checkpoint-path", type=str, default=defaults.checkpoint_path)
+    parser.add_argument(
+        "--resume-from",
+        type=str,
+        default=defaults.resume_from,
+        help="Path to a last_checkpoint.pth to resume training.",
+    )
     args = parser.parse_args()
 
     if len(args.class_weights) != args.num_classes:
@@ -107,6 +113,7 @@ def main() -> None:
         class_weights=args.class_weights,
         device=args.device,
         checkpoint_path=args.checkpoint_path,
+        resume_from=args.resume_from,
     )
 
     train(training_config)
