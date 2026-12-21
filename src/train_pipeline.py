@@ -39,8 +39,13 @@ def train(training_config: TrainingConfig) -> None:
 
     training, val = split_folds(samples, k=5, fold=0)
 
-    train_loader = DataLoader(PairDataset(training, n=512, mode="train"), batch_size=training_config.batch_size, shuffle=True,num_workers=4)
-    val_loader = DataLoader(PairDataset(val, n=None, mode="val"), batch_size=2,num_workers=2)  # full 1024 image, batch 2 to save memory
+    train_loader = DataLoader(PairDataset(training, n=512, mode="train"), 
+                              batch_size=training_config.batch_size,
+                               shuffle=True,num_workers=4,
+                               persistent_workers=True
+                              )
+    val_loader = DataLoader(PairDataset(val, n=None, mode="val"), batch_size=2,num_workers=2,
+                            persistent_workers=True)  # full 1024 image, batch 2 to save memory
     logger.info(f"Loading model")
 
     model = SiameseModel()
