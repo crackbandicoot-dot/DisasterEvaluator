@@ -37,9 +37,6 @@ def train(training_config: TrainingConfig) -> None:
 
     logger.info(f"Scenes loaded: {len(samples)}")
 
-    output_dir = Path("/kaggle/working/DisasterEvaluator/assets") 
-    checkpoint_path = output_dir / "best_model.pth"
-
     training, val = split_folds(samples, k=5, fold=0)
 
     train_loader = DataLoader(PairDataset(training, n=512, mode="train"), batch_size=training_config.batch_size, shuffle=True,num_workers=4)
@@ -64,11 +61,11 @@ def train(training_config: TrainingConfig) -> None:
         optimizer,
         loss_fn,
         validation_loader=val_loader,
-        checkpoint_path=checkpoint_path,
+        checkpoint_path=training_config.checkpoint_path,
         config=training_config
     )
 
-    logger.info(f"Training finished, best model saved to {checkpoint_path}")
+    logger.info(f"Training finished, best model saved to {training_config.checkpoint_path}")
 
 
 def main() -> None:

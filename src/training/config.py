@@ -17,5 +17,5 @@ class TrainingConfig:
         default_factory=lambda: [1.0, 1.0, 3.0, 3.0, 3.0]
     )
     device: str = "cuda"
-    checkpoint_path: str = "checkpoints/best_model.pth"
+    checkpoint_path: str = "/kaggle/working/DisasterEvaluator/assets/best_model.pth"
     lr_min: float = 1e-5
