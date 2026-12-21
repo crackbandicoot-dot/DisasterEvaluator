@@ -33,7 +33,7 @@ def train(training_config: TrainingConfig) -> None:
         images_path = dataset_path/ tier /  "images"
         labels_path = dataset_path / tier / "labels"
 
-        samples = samples + discover_pairs(images_path, labels_path)
+        samples.extend(discover_pairs(images_path, labels_path))
 
     logger.info(f"Scenes loaded: {len(samples)}")
 
